@@ -18,6 +18,16 @@ if (!$pub) {
 }
 
 $isOwner = !empty($_SESSION['user_id']) && (int)$_SESSION['user_id'] === (int)$pub['author_id'];
+
+// Проверка, отправлял ли текущий пользователь заявку
+$existingRequest = null;
+if (!empty($_SESSION['user_id']) && !$isOwner) {
+    $chk = $pdo->prepare(
+        'SELECT id, status FROM requests WHERE offer_id = ? AND sender_id = ?'
+    );
+    $chk->execute([$id, (int)$_SESSION['user_id']]);
+    $existingRequest = $chk->fetch() ?: null;
+}
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -32,6 +42,7 @@ $isOwner = !empty($_SESSION['user_id']) && (int)$_SESSION['user_id'] === (int)$p
     <div>
         <?php if (!empty($_SESSION['user_id'])): ?>
             Пользователь: <b><?= e($_SESSION['username']) ?></b> |
+            <a href="requests.php">Заявки</a> |
             <a href="logout.php">Выход</a>
         <?php else: ?>
             <a href="login.php">Вход</a>
@@ -60,6 +71,25 @@ $isOwner = !empty($_SESSION['user_id']) && (int)$_SESSION['user_id'] === (int)$p
                     <button type="submit" class="btn btn-danger">Удалить</button>
                 </form>
             </div>
+        <?php elseif (!empty($_SESSION['user_id'])): ?>
+            <?php if ($existingRequest): ?>
+                <p class="meta">
+                    Ваша заявка по этой публикации: <b><?= e($existingRequest['status']) ?></b>
+                </p>
+            <?php else: ?>
+                <div class="actions">
+                    <form method="post" action="request_create.php" class="form" style="padding:0;border:none;background:none;max-width:none">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="offer_id" value="<?= (int)$pub['id'] ?>">
+                        <label>Сообщение (необязательно)
+                            <textarea name="message" rows="2"></textarea>
+                        </label>
+                        <button type="submit" class="btn">Отправить заявку</button>
+                    </form>
+                </div>
+            <?php endif; ?>
+        <?php else: ?>
+            <p class="meta"><a href="login.php">Войдите</a>, чтобы отправить заявку.</p>
         <?php endif; ?>
     </article>
 </main>
