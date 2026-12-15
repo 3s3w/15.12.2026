@@ -1,0 +1,138 @@
+<?php
+require __DIR__ . '/config.php';
+require __DIR__ . '/helpers.php';
+
+$search   = trim($_GET['q'] ?? '');
+$category = trim($_GET['category'] ?? '');
+$type     = trim($_GET['type'] ?? '');
+$sort     = $_GET['sort'] ?? 'created_at';
+$dir      = strtoupper($_GET['dir'] ?? 'DESC');
+
+// Категории — тематика банка
+$categories = ['Кредиты', 'Вклады', 'Карты', 'Ипотека', 'Общее'];
+// Типы — формат публикации
+$types      = ['Новость', 'Статья', 'Объявление', 'Инструкция', 'Отчёт'];
+
+// Белый список сортировки (защита от SQL-инъекции)
+$sortMap = [
+    'created_at' => 'p.created_at',
+    'title'      => 'p.title',
+];
+if (!isset($sortMap[$sort])) {
+    $sort = 'created_at';
+}
+if (!in_array($dir, ['ASC', 'DESC'], true)) {
+    $dir = 'DESC';
+}
+$orderBy = $sortMap[$sort] . ' ' . $dir;
+
+$sql = 'SELECT p.*, u.username AS author_name
+        FROM publications p
+        JOIN users u ON u.id = p.author_id
+        WHERE 1=1';
+$params = [];
+
+// Поиск по title и content (LIKE + PDO prepared)
+if ($search !== '') {
+    $sql .= ' AND (p.title LIKE ? OR p.content LIKE ?)';
+    $params[] = "%$search%";
+    $params[] = "%$search%";
+}
+
+// Фильтр по категории (тематике)
+if ($category !== '' && in_array($category, $categories, true)) {
+    $sql .= ' AND p.category = ?';
+    $params[] = $category;
+}
+
+// Фильтр по типу (формату)
+if ($type !== '' && in_array($type, $types, true)) {
+    $sql .= ' AND p.type = ?';
+    $params[] = $type;
+}
+
+// Сортировка (безопасная)
+$sql .= ' ORDER BY ' . $orderBy;
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+$publications = $stmt->fetchAll();
+?>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Каталог публикаций — Колледж.Банк</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <strong>Колледж.Банк — Модуль публикаций</strong>
+    <div>
+        <?php if (!empty($_SESSION['user_id'])): ?>
+            Пользователь: <b><?= e($_SESSION['username']) ?></b> |
+            <a href="create.php">+ Новая публикация</a> |
+            <a href="logout.php">Выход</a>
+        <?php else: ?>
+            <a href="login.php">Вход</a> |
+            <a href="register.php">Регистрация</a>
+        <?php endif; ?>
+    </div>
+</header>
+
+<main class="container">
+    <h1>Каталог публикаций</h1>
+    <?php showFlash(); ?>
+
+    <form method="get" class="filters">
+        <input type="text" name="q" placeholder="Поиск по названию/тексту" value="<?= e($search) ?>">
+
+        <select name="type">
+            <option value="">Все типы</option>
+            <?php foreach ($types as $t): ?>
+                <option value="<?= e($t) ?>" <?= $type === $t ? 'selected' : '' ?>><?= e($t) ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <select name="category">
+            <option value="">Все категории</option>
+            <?php foreach ($categories as $cat): ?>
+                <option value="<?= e($cat) ?>" <?= $category === $cat ? 'selected' : '' ?>><?= e($cat) ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <select name="sort">
+            <option value="created_at" <?= $sort === 'created_at' ? 'selected' : '' ?>>По дате</option>
+            <option value="title" <?= $sort === 'title' ? 'selected' : '' ?>>По названию</option>
+        </select>
+
+        <select name="dir">
+            <option value="DESC" <?= $dir === 'DESC' ? 'selected' : '' ?>>Убывание</option>
+            <option value="ASC" <?= $dir === 'ASC' ? 'selected' : '' ?>>Возрастание</option>
+        </select>
+
+        <button type="submit">Найти</button>
+        <a href="index.php">Сбросить</a>
+    </form>
+
+    <?php if (!$publications): ?>
+        <p>Публикаций не найдено.</p>
+    <?php endif; ?>
+
+    <div class="grid">
+        <?php foreach ($publications as $pub): ?>
+            <article class="pub-card">
+                <span class="badge"><?= e($pub['type']) ?> · <?= e($pub['category']) ?></span>
+                <h2><a href="view.php?id=<?= (int)$pub['id'] ?>"><?= e($pub['title']) ?></a></h2>
+                <p class="meta">
+                    Автор: <?= e($pub['author_name']) ?> |
+                    <?= e($pub['created_at']) ?>
+                </p>
+                <p><?= e(truncateText($pub['content'], 140)) ?></p>
+                <a class="btn" href="view.php?id=<?= (int)$pub['id'] ?>">Читать полностью</a>
+            </article>
+        <?php endforeach; ?>
+    </div>
+</main>
+</body>
+</html>
