@@ -72,6 +72,7 @@ $publications = $stmt->fetchAll();
         <?php if (!empty($_SESSION['user_id'])): ?>
             Пользователь: <b><?= e($_SESSION['username']) ?></b> |
             <a href="create.php">+ Новая публикация</a> |
+            <a href="requests.php">Заявки</a> |
             <a href="logout.php">Выход</a>
         <?php else: ?>
             <a href="login.php">Вход</a> |
