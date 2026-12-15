@@ -29,7 +29,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         $stmt = $pdo->prepare(
-            'INSERT INTO publications (title, category, type, content, author_id) VALUES (?, ?, ?, ?, ?)'
+            'INSERT INTO publications (title, category, type, content, author_id)
+             VALUES (?, ?, ?, ?, ?)'
         );
         $stmt->execute([$title, $category, $type, $content, $_SESSION['user_id']]);
         $newId = (int)$pdo->lastInsertId();
@@ -61,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <label>Заголовок
             <input type="text" name="title" value="<?= e($_POST['title'] ?? '') ?>" required maxlength="200">
         </label>
-        <label>Тип публикации (формат)
+        <label>Тип публикации
             <select name="type" required>
                 <?php foreach ($types as $t): ?>
                     <option value="<?= e($t) ?>" <?= ($_POST['type'] ?? '') === $t ? 'selected' : '' ?>>
@@ -70,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php endforeach; ?>
             </select>
         </label>
-        <label>Категория (тематика банка)
+        <label>Категория
             <select name="category" required>
                 <?php foreach ($categories as $cat): ?>
                     <option value="<?= e($cat) ?>" <?= ($_POST['category'] ?? '') === $cat ? 'selected' : '' ?>>

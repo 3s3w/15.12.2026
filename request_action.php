@@ -22,31 +22,41 @@ if (!$req) {
     die('Заявка не найдена.');
 }
 
-// Только pending
-if ($req['status'] !== 'pending') {
-    flash('error', 'Заявка уже обработана.');
-    header('Location: requests.php');
-    exit;
-}
-
 if ($action === 'accept' || $action === 'reject') {
-    // Только receiver
     if ((int)$req['receiver_id'] !== $userId) {
         http_response_code(403);
         die('Доступ запрещён: действие доступно только получателю.');
     }
-    $newStatus = $action === 'accept' ? 'accepted' : 'rejected';
-    $upd = $pdo->prepare(
-        'UPDATE requests SET status = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ? AND status = \'pending\''
-    );
-    $upd->execute([$newStatus, $requestId]);
-    flash('success', $action === 'accept' ? 'Заявка принята.' : 'Заявка отклонена.');
+    if ($req['status'] !== 'pending') {
+        flash('error', 'Заявка уже обработана.');
+        header('Location: requests.php');
+        exit;
+    }
+
+    if ($action === 'accept') {
+        $upd = $pdo->prepare(
+            'UPDATE requests SET status = \'accepted\', stage = \'Новая\', updated_at = CURRENT_TIMESTAMP
+             WHERE id = ? AND status = \'pending\''
+        );
+        $upd->execute([$requestId]);
+        flash('success', 'Заявка принята.');
+    } else {
+        $upd = $pdo->prepare(
+            'UPDATE requests SET status = \'rejected\', stage = \'Отклонена\', updated_at = CURRENT_TIMESTAMP
+             WHERE id = ? AND status = \'pending\''
+        );
+        $upd->execute([$requestId]);
+        flash('success', 'Заявка отклонена.');
+    }
 } elseif ($action === 'cancel') {
-    // Только sender
     if ((int)$req['sender_id'] !== $userId) {
         http_response_code(403);
         die('Доступ запрещён: отменить может только отправитель.');
+    }
+    if ($req['status'] !== 'pending') {
+        flash('error', 'Отменить можно только заявку в статусе pending.');
+        header('Location: requests.php');
+        exit;
     }
     $upd = $pdo->prepare(
         'UPDATE requests SET status = \'cancelled\', updated_at = CURRENT_TIMESTAMP
@@ -54,6 +64,28 @@ if ($action === 'accept' || $action === 'reject') {
     );
     $upd->execute([$requestId]);
     flash('success', 'Заявка отменена.');
+} elseif ($action === 'reject_accepted') {
+    if ((int)$req['receiver_id'] !== $userId) {
+        http_response_code(403);
+        die('Доступ запрещён: отклонить может только получатель.');
+    }
+    if ($req['status'] !== 'accepted') {
+        flash('error', 'Отклонить можно только принятую заявку.');
+        header('Location: requests.php');
+        exit;
+    }
+    $upd = $pdo->prepare(
+        'UPDATE requests SET status = \'rejected\', stage = \'Отклонена\', updated_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND status = \'accepted\''
+    );
+    $upd->execute([$requestId]);
+
+    $hist = $pdo->prepare(
+        'INSERT INTO request_stages (request_id, user_id, stage, comment) VALUES (?, ?, ?, ?)'
+    );
+    $hist->execute([$requestId, $userId, 'Отклонена', 'Заявка отклонена получателем']);
+
+    flash('success', 'Заявка отклонена. Дальнейшее изменение стадии невозможно.');
 } else {
     http_response_code(400);
     die('Неизвестное действие.');

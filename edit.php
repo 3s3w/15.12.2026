@@ -83,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <label>Заголовок
             <input type="text" name="title" value="<?= e($pub['title']) ?>" required maxlength="200">
         </label>
-        <label>Тип публикации (формат)
+        <label>Тип публикации
             <select name="type" required>
                 <?php foreach ($types as $t): ?>
                     <option value="<?= e($t) ?>" <?= $pub['type'] === $t ? 'selected' : '' ?>>
@@ -92,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php endforeach; ?>
             </select>
         </label>
-        <label>Категория (тематика банка)
+        <label>Категория
             <select name="category" required>
                 <?php foreach ($categories as $cat): ?>
                     <option value="<?= e($cat) ?>" <?= $pub['category'] === $cat ? 'selected' : '' ?>>

@@ -8,12 +8,9 @@ $type     = trim($_GET['type'] ?? '');
 $sort     = $_GET['sort'] ?? 'created_at';
 $dir      = strtoupper($_GET['dir'] ?? 'DESC');
 
-// Категории — тематика банка
 $categories = ['Кредиты', 'Вклады', 'Карты', 'Ипотека', 'Общее'];
-// Типы — формат публикации
 $types      = ['Новость', 'Статья', 'Объявление', 'Инструкция', 'Отчёт'];
 
-// Белый список сортировки (защита от SQL-инъекции)
 $sortMap = [
     'created_at' => 'p.created_at',
     'title'      => 'p.title',
@@ -32,31 +29,50 @@ $sql = 'SELECT p.*, u.username AS author_name
         WHERE 1=1';
 $params = [];
 
-// Поиск по title и content (LIKE + PDO prepared)
 if ($search !== '') {
     $sql .= ' AND (p.title LIKE ? OR p.content LIKE ?)';
     $params[] = "%$search%";
     $params[] = "%$search%";
 }
-
-// Фильтр по категории (тематике)
 if ($category !== '' && in_array($category, $categories, true)) {
     $sql .= ' AND p.category = ?';
     $params[] = $category;
 }
-
-// Фильтр по типу (формату)
 if ($type !== '' && in_array($type, $types, true)) {
     $sql .= ' AND p.type = ?';
     $params[] = $type;
 }
 
-// Сортировка (безопасная)
 $sql .= ' ORDER BY ' . $orderBy;
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $publications = $stmt->fetchAll();
+
+$myRequests = [];
+if (!empty($_SESSION['user_id'])) {
+    $uid = (int)$_SESSION['user_id'];
+    $rq = $pdo->prepare(
+        'SELECT offer_id, status, stage
+         FROM requests
+         WHERE sender_id = ? OR receiver_id = ?'
+    );
+    $rq->execute([$uid, $uid]);
+    foreach ($rq->fetchAll() as $row) {
+        $myRequests[(int)$row['offer_id']] = $row;
+    }
+}
+
+function displayStage(array $req): string
+{
+    if ($req['stage'] === 'Отклонено') {
+        return 'Отклонено';
+    }
+    if ($req['status'] === 'pending') {
+        return 'Новая';
+    }
+    return (string)$req['stage'];
+}
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -122,8 +138,12 @@ $publications = $stmt->fetchAll();
 
     <div class="grid">
         <?php foreach ($publications as $pub): ?>
+            <?php $reqInfo = $myRequests[(int)$pub['id']] ?? null; ?>
             <article class="pub-card">
                 <span class="badge"><?= e($pub['type']) ?> · <?= e($pub['category']) ?></span>
+                <?php if ($reqInfo): ?>
+                    <span class="badge"><?= e(displayStage($reqInfo)) ?></span>
+                <?php endif; ?>
                 <h2><a href="view.php?id=<?= (int)$pub['id'] ?>"><?= e($pub['title']) ?></a></h2>
                 <p class="meta">
                     Автор: <?= e($pub['author_name']) ?> |

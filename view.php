@@ -19,14 +19,24 @@ if (!$pub) {
 
 $isOwner = !empty($_SESSION['user_id']) && (int)$_SESSION['user_id'] === (int)$pub['author_id'];
 
-// Проверка, отправлял ли текущий пользователь заявку
 $existingRequest = null;
 if (!empty($_SESSION['user_id']) && !$isOwner) {
     $chk = $pdo->prepare(
-        'SELECT id, status FROM requests WHERE offer_id = ? AND sender_id = ?'
+        'SELECT id, status, stage FROM requests WHERE offer_id = ? AND sender_id = ?'
     );
     $chk->execute([$id, (int)$_SESSION['user_id']]);
     $existingRequest = $chk->fetch() ?: null;
+}
+
+function stageLabel(array $req): string
+{
+    if ($req['stage'] === 'Отклонено') {
+        return 'Отклонено';
+    }
+    if ($req['status'] === 'pending') {
+        return 'Новая';
+    }
+    return (string)$req['stage'];
 }
 ?>
 <!DOCTYPE html>
@@ -54,6 +64,9 @@ if (!empty($_SESSION['user_id']) && !$isOwner) {
     <?php showFlash(); ?>
     <article class="pub-full">
         <span class="badge"><?= e($pub['type']) ?> · <?= e($pub['category']) ?></span>
+        <?php if ($existingRequest): ?>
+            <span class="badge"><?= e(stageLabel($existingRequest)) ?></span>
+        <?php endif; ?>
         <h1><?= e($pub['title']) ?></h1>
         <p class="meta">
             Автор: <b><?= e($pub['author_name']) ?></b> |
@@ -74,7 +87,7 @@ if (!empty($_SESSION['user_id']) && !$isOwner) {
         <?php elseif (!empty($_SESSION['user_id'])): ?>
             <?php if ($existingRequest): ?>
                 <p class="meta">
-                    Ваша заявка по этой публикации: <b><?= e($existingRequest['status']) ?></b>
+                    Статус заявки: <b><?= e(stageLabel($existingRequest)) ?></b>
                 </p>
             <?php else: ?>
                 <div class="actions">
