@@ -6,8 +6,8 @@ $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     checkCsrf();
-    $username = trim($_POST['username'] ?? '');
-    $password = $_POST['password'] ?? '';
+    $username = strInput($_POST, 'username');
+    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
     $stmt = $pdo->prepare('SELECT id, username, password_hash FROM users WHERE username = ?');
     $stmt->execute([$username]);
