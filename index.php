@@ -27,9 +27,10 @@ $where = ' WHERE 1=1';
 $params = [];
 
 if ($search !== '') {
-    $where .= ' AND (p.title LIKE ? OR p.content LIKE ?)';
-    $params[] = "%$search%";
-    $params[] = "%$search%";
+    $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search) . '%';
+    $where .= " AND (p.title LIKE ? ESCAPE '\\' OR p.content LIKE ? ESCAPE '\\')";
+    $params[] = $like;
+    $params[] = $like;
 }
 if ($category !== '' && in_array($category, $categories, true)) {
     $where .= ' AND p.category = ?';
@@ -160,7 +161,7 @@ function displayStage(array $req): string
             <article class="pub-card">
                 <span class="badge"><?= e($pub['type']) ?> · <?= e($pub['category']) ?></span>
                 <?php if ($reqInfo): ?>
-                    <span class="badge"><?= e(displayStage($reqInfo)) ?></span>
+                    <span class="badge"><?= e(requestStageLabel($reqInfo)) ?></span>
                 <?php endif; ?>
                 <h2><a href="view.php?id=<?= (int)$pub['id'] ?>"><?= e($pub['title']) ?></a></h2>
                 <p class="meta">
