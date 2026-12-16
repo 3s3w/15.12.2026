@@ -10,13 +10,18 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 checkCsrf();
 
 $requestId = (int)($_POST['request_id'] ?? 0);
-$stage     = trim($_POST['stage'] ?? '');
-$comment   = trim($_POST['comment'] ?? '');
+$stage   = strInput($_POST, 'stage');
+$comment = strInput($_POST, 'comment');
 $userId    = (int)$_SESSION['user_id'];
 
 $stages = ['Новая', 'В работе', 'На проверке', 'Завершена'];
 if (!in_array($stage, $stages, true)) {
     flash('error', 'Некорректная стадия заявки.');
+    header('Location: requests.php');
+    exit;
+}
+if (textLength($comment) > 1000) {
+    flash('error', 'Комментарий слишком длинный (макс. 1000 символов).');
     header('Location: requests.php');
     exit;
 }
