@@ -26,6 +26,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (textLength($content) < 20) {
         $errors[] = 'Текст публикации должен быть не короче 20 символов.';
     }
+    if (textLength($content) > 20000) {
+    $errors[] = 'Текст публикации слишком длинный (макс. 20000 символов).';
+    }
 
     if (!$errors) {
         $stmt = $pdo->prepare(
