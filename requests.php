@@ -63,7 +63,7 @@ $historyStmt = $pdo->prepare(
         <div class="grid">
             <?php foreach ($incoming as $r): ?>
                 <article class="pub-card">
-                    <span class="badge"><?= e($r['stage']) ?></span>
+                    <span class="badge"><?= e(requestStageLabel($r)) ?></span>
                     <h3>
                         <a href="view.php?id=<?= (int)$r['offer_id'] ?>">
                             <?= e($r['offer_title']) ?>
@@ -148,7 +148,7 @@ $historyStmt = $pdo->prepare(
         <div class="grid">
             <?php foreach ($outgoing as $r): ?>
                 <article class="pub-card">
-                    <span class="badge"><?= e($r['stage']) ?></span>
+                    <span class="badge"><?= e(requestStageLabel($r)) ?></span>
                     <h3>
                         <a href="view.php?id=<?= (int)$r['offer_id'] ?>">
                             <?= e($r['offer_title']) ?>
