@@ -45,16 +45,22 @@ if ($req['status'] !== 'accepted') {
     exit;
 }
 
-$upd = $pdo->prepare(
-    'UPDATE requests SET stage = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-);
-$upd->execute([$stage, $requestId]);
+$pdo->beginTransaction();
+try {
+    $upd = $pdo->prepare(
+        'UPDATE requests SET stage = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+    );
+    $upd->execute([$stage, $requestId]);
 
-$hist = $pdo->prepare(
-    'INSERT INTO request_stages (request_id, user_id, stage, comment) VALUES (?, ?, ?, ?)'
-);
-$hist->execute([$requestId, $userId, $stage, $comment]);
+    $hist = $pdo->prepare(
+        'INSERT INTO request_stages (request_id, user_id, stage, comment) VALUES (?, ?, ?, ?)'
+    );
+    $hist->execute([$requestId, $userId, $stage, $comment]);
 
-flash('success', 'Стадия заявки обновлена.');
-header('Location: requests.php');
-exit;
+    $pdo->commit();
+} catch (Throwable $e) {
+    $pdo->rollBack();
+    flash('error', 'Не удалось обновить стадию.');
+    header('Location: requests.php');
+    exit;
+}
