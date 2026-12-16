@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($user && password_verify($password, $user['password_hash'])) {
         session_regenerate_id(true);
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
         $_SESSION['user_id'] = (int)$user['id'];
         $_SESSION['username'] = $user['username'];
         header('Location: index.php');
