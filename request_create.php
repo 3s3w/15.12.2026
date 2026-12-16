@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 checkCsrf();
 
 $offerId  = (int)($_POST['offer_id'] ?? 0);
-$message  = trim($_POST['message'] ?? '');
+$message = strInput($_POST, 'message');
 $senderId = (int)$_SESSION['user_id'];
 
 // Получаем публикацию
@@ -21,6 +21,11 @@ $offer = $stmt->fetch();
 if (!$offer) {
     http_response_code(404);
     die('Публикация не найдена.');
+}
+if (textLength($message) > 1000) {
+    flash('error', 'Сообщение слишком длинное (макс. 1000 символов).');
+    header('Location: view.php?id=' . $offerId);
+    exit;
 }
 
 $receiverId = (int)$offer['author_id'];
