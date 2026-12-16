@@ -15,7 +15,7 @@ function checkCsrf(): void
 {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $token = $_POST['csrf'] ?? '';
-        if (!hash_equals($_SESSION['csrf'] ?? '', $token)) {
+        if (!is_string($token) || !hash_equals($_SESSION['csrf'] ?? '', $token)) {
             http_response_code(419);
             die('Ошибка CSRF-токена. Обновите страницу.');
         }
@@ -33,6 +33,29 @@ function requireLogin(): void
 function flash(string $type, string $message): void
 {
     $_SESSION['flash'][$type] = $message;
+}
+
+function strInput(array $source, string $key, string $default = ''): string
+{
+    $value = $source[$key] ?? $default;
+    return is_string($value) ? trim($value) : $default;
+}
+
+function requestStageLabel(array $req): string
+{
+    $status = (string)($req['status'] ?? '');
+    $stage  = (string)($req['stage'] ?? '');
+
+    if ($status === 'rejected' || $stage === 'Отклонена') {
+        return 'Отклонена';
+    }
+    if ($status === 'cancelled') {
+        return 'Отменена';
+    }
+    if ($status === 'pending') {
+        return 'Новая';
+    }
+    return $stage !== '' ? $stage : 'Новая';
 }
 
 function showFlash(): void
