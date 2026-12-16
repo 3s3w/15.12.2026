@@ -27,17 +27,6 @@ if (!empty($_SESSION['user_id']) && !$isOwner) {
     $chk->execute([$id, (int)$_SESSION['user_id']]);
     $existingRequest = $chk->fetch() ?: null;
 }
-
-function stageLabel(array $req): string
-{
-    if ($req['stage'] === 'Отклонено') {
-        return 'Отклонено';
-    }
-    if ($req['status'] === 'pending') {
-        return 'Новая';
-    }
-    return (string)$req['stage'];
-}
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -87,7 +76,7 @@ function stageLabel(array $req): string
         <?php elseif (!empty($_SESSION['user_id'])): ?>
             <?php if ($existingRequest): ?>
                 <p class="meta">
-                    Статус заявки: <b><?= e(stageLabel($existingRequest)) ?></b>
+                    Статус заявки: <b><?= e(requestStageLabel($existingRequest)) ?></b>
                 </p>
             <?php else: ?>
                 <div class="actions">
