@@ -9,10 +9,10 @@ $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     checkCsrf();
-    $title = strInput($_POST, 'title');
+    $title    = strInput($_POST, 'title');
     $category = strInput($_POST, 'category');
-    $type = strInput($_POST, 'type');
-    $content = strInput($_POST, 'content');
+    $type     = strInput($_POST, 'type');
+    $content  = strInput($_POST, 'content');
 
     if (textLength($title) < 5 || textLength($title) > 200) {
         $errors[] = 'Заголовок должен быть от 5 до 200 символов.';
@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Текст публикации должен быть не короче 20 символов.';
     }
     if (textLength($content) > 20000) {
-    $errors[] = 'Текст публикации слишком длинный (макс. 20000 символов).';
+        $errors[] = 'Текст публикации слишком длинный (макс. 20000 символов).';
     }
 
     if (!$errors) {
@@ -63,12 +63,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <form method="post" class="form">
         <?= csrfField() ?>
         <label>Заголовок
-            <input type="text" name="title" value="<?= e($_POST['title'] ?? '') ?>" required maxlength="200">
+            <input type="text" name="title" value="<?= e(strInput($_POST, 'title')) ?>" required maxlength="200">
         </label>
         <label>Тип публикации
             <select name="type" required>
+                <?php $postedType = strInput($_POST, 'type'); ?>
                 <?php foreach ($types as $t): ?>
-                    <option value="<?= e($t) ?>" <?= ($_POST['type'] ?? '') === $t ? 'selected' : '' ?>>
+                    <option value="<?= e($t) ?>" <?= $postedType === $t ? 'selected' : '' ?>>
                         <?= e($t) ?>
                     </option>
                 <?php endforeach; ?>
@@ -76,15 +77,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </label>
         <label>Категория
             <select name="category" required>
+                <?php $postedCategory = strInput($_POST, 'category'); ?>
                 <?php foreach ($categories as $cat): ?>
-                    <option value="<?= e($cat) ?>" <?= ($_POST['category'] ?? '') === $cat ? 'selected' : '' ?>>
+                    <option value="<?= e($cat) ?>" <?= $postedCategory === $cat ? 'selected' : '' ?>>
                         <?= e($cat) ?>
                     </option>
                 <?php endforeach; ?>
             </select>
         </label>
         <label>Текст
-            <textarea name="content" rows="8" required><?= e($_POST['content'] ?? '') ?></textarea>
+            <textarea name="content" rows="8" required><?= e(strInput($_POST, 'content')) ?></textarea>
         </label>
         <button type="submit">Опубликовать</button>
     </form>
