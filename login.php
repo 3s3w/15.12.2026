@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <form method="post">
         <?= csrfField() ?>
         <label>Логин
-            <input type="text" name="username" value="<?= e($_POST['username'] ?? '') ?>" required>
+            <input type="text" name="username" value="<?= e(strInput($_POST, 'username')) ?>" required>
         </label>
         <label>Пароль
             <input type="password" name="password" required>
