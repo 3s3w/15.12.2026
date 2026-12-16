@@ -82,16 +82,6 @@ if (!empty($_SESSION['user_id'])) {
     }
 }
 
-function displayStage(array $req): string
-{
-    if ($req['stage'] === 'Отклонено') {
-        return 'Отклонено';
-    }
-    if ($req['status'] === 'pending') {
-        return 'Новая';
-    }
-    return (string)$req['stage'];
-}
 ?>
 <!DOCTYPE html>
 <html lang="ru">
