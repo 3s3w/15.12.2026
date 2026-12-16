@@ -65,7 +65,7 @@ function stageLabel(array $req): string
     <article class="pub-full">
         <span class="badge"><?= e($pub['type']) ?> · <?= e($pub['category']) ?></span>
         <?php if ($existingRequest): ?>
-            <span class="badge"><?= e(stageLabel($existingRequest)) ?></span>
+            <span class="badge"><?= e(requestStageLabel($existingRequest)) ?></span>
         <?php endif; ?>
         <h1><?= e($pub['title']) ?></h1>
         <p class="meta">
