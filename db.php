@@ -71,5 +71,13 @@ function getPdo(): PDO
         )
     ");
 
+        $pdo->exec('CREATE INDEX IF NOT EXISTS idx_publications_created_at ON publications(created_at DESC)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_publications_cat_type ON publications(category, type)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_publications_author ON publications(author_id)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_requests_offer_sender ON requests(offer_id, sender_id)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_requests_receiver ON requests(receiver_id)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_requests_sender ON requests(sender_id)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_request_stages_request ON request_stages(request_id)');
+
     return $pdo;
 }
