@@ -10,8 +10,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 checkCsrf();
 
 $requestId = (int)($_POST['request_id'] ?? 0);
-$stage   = strInput($_POST, 'stage');
-$comment = strInput($_POST, 'comment');
+$stage     = strInput($_POST, 'stage');
+$comment   = strInput($_POST, 'comment');
 $userId    = (int)$_SESSION['user_id'];
 
 $stages = ['Новая', 'В работе', 'На проверке', 'Завершена'];
@@ -58,8 +58,13 @@ try {
     $hist->execute([$requestId, $userId, $stage, $comment]);
 
     $pdo->commit();
+    flash('success', 'Стадия заявки обновлена.');
+    header('Location: requests.php');
+    exit;
 } catch (Throwable $e) {
-    $pdo->rollBack();
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     flash('error', 'Не удалось обновить стадию.');
     header('Location: requests.php');
     exit;
