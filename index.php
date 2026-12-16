@@ -2,11 +2,11 @@
 require __DIR__ . '/config.php';
 require __DIR__ . '/helpers.php';
 
-$search   = trim($_GET['q'] ?? '');
-$category = trim($_GET['category'] ?? '');
-$type     = trim($_GET['type'] ?? '');
-$sort     = $_GET['sort'] ?? 'created_at';
-$dir      = strtoupper($_GET['dir'] ?? 'DESC');
+$search   = strInput($_GET, 'q');
+$category = strInput($_GET, 'category');
+$type     = strInput($_GET, 'type');
+$sort     = strInput($_GET, 'sort', 'created_at');
+$dir      = strtoupper(strInput($_GET, 'dir', 'DESC'));
 
 $categories = ['Кредиты', 'Вклады', 'Карты', 'Ипотека', 'Общее'];
 $types      = ['Новость', 'Статья', 'Объявление', 'Инструкция', 'Отчёт'];
