@@ -1,6 +1,6 @@
 # Отчёт по практическому заданию: аудит «Колледж.Банк»
 
-**Выполнил:** [ФИО, группа]  
+**Выполнил:** Лунин И.Т. и Тюлькин Н.Н. ИСП34
 **Объект аудита:** Модуль публикаций и заявок «Колледж.Банк»  
 **Стек:** PHP 8.2, SQLite (PDO), HTML/CSS  
 **Аудируемые файлы:** `config.php`, `db.php`, `helpers.php`, `index.php`, `view.php`, `create.php`, `edit.php`, `delete.php`, `register.php`, `login.php`, `logout.php`, `requests.php`, `request_create.php`, `request_action.php`, `request_stage.php`, `stage_update.php`, `style.css`
