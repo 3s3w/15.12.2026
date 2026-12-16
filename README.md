@@ -21,8 +21,8 @@
 - Отправитель может отменить только pending.
 
 Файлы:
-- db.php — users, publications, requests, request_stages
-- index.php — каталог (поиск, фильтры type/category, сортировка, сброс)
+- db.php — users, publications, requests, request_stages (+ индексы)
+- index.php — каталог (поиск, фильтры type/category, сортировка, сброс, пагинация)
 - create.php / edit.php / delete.php / view.php — CRUD публикаций
 - requests.php — входящие/исходящие, смена стадии и история
 - request_create.php — отправка заявки
@@ -32,12 +32,14 @@
 - helpers.php — e(), CSRF, flash
 - style.css — стили
 
+---
+
 # Отчёт по практическому заданию: аудит «Колледж.Банк»
 
-**Выполнил:** Лунин И.Т. и Тюлькин Н.Н. ИСП34
+**Выполнил:** Лунин И.Т. и Тюлькин Н.Н. ИСП34  
 **Объект аудита:** Модуль публикаций и заявок «Колледж.Банк»  
 **Стек:** PHP 8.2, SQLite (PDO), HTML/CSS  
-**Аудируемые файлы:** `config.php`, `db.php`, `helpers.php`, `index.php`, `view.php`, `create.php`, `edit.php`, `delete.php`, `register.php`, `login.php`, `logout.php`, `requests.php`, `request_create.php`, `request_action.php`, `request_stage.php`, `stage_update.php`, `style.css`
+**Аудируемые файлы:** `config.php`, `db.php`, `helpers.php`, `index.php`, `view.php`, `create.php`, `edit.php`, `delete.php`, `register.php`, `login.php`, `logout.php`, `requests.php`, `request_create.php`, `request_action.php`, `request_stage.php`, `stage_update.php`, `style.css`  
 
 ---
 
@@ -46,11 +48,11 @@
 | Модуль | Реализованные сценарии | Результат аудита |
 |---|---|---|
 | Аутентификация (`register.php`, `login.php`, `logout.php`) | Регистрация с валидацией, `password_hash()`, вход `password_verify()` + `session_regenerate_id(true)`, выход с очисткой сессии и cookie | Работает |
-| Каталог публикаций (`index.php`) | Поиск по `title`/`content`, фильтры `type`/`category`, сортировка `created_at`/`title`, `ASC`/`DESC`, сброс, бейджи заявок | Работает, но нет пагинации |
+| Каталог публикаций (`index.php`) | Поиск по `title`/`content`, фильтры `type`/`category`, сортировка `created_at`/`title`, `ASC`/`DESC`, сброс, бейджи заявок, пагинация (10 на страницу) | Работает (пагинация добавлена) |
 | CRUD публикаций (`create.php`, `view.php`, `edit.php`, `delete.php`) | Создание, просмотр, редактирование и удаление только автором; удаление только POST | Работает |
 | Заявки (`view.php`, `request_create.php`, `request_action.php`, `requests.php`) | Отправка (`pending`), запрет своей публикации и дубликатов, `accept`/`reject`, `cancel`, `reject_accepted` | Работает |
 | Стадии заявок (`request_stage.php`, `requests.php`) | Смена стадии получателем только для `accepted`: `Новая`, `В работе`, `На проверке`, `Завершена`; запись в `request_stages` | Работает |
-| Устаревший `stage_update.php` | Попытка обновить `publications.stage` | **Дефект:** колонки `stage` нет в БД (`db.php`), логика перенесена в заявки (`README.txt`) |
+| Устаревший `stage_update.php` | Попытка обновить `publications.stage` | **Дефект DEF-03:** колонки `stage` нет в БД (`db.php`), логика перенесена в заявки (`README.txt`) |
 
 ---
 
@@ -58,17 +60,18 @@
 
 - **Регистрация (`register.php`):** логин 3–50 символов, regex `/^[a-zA-Z0-9_]+$/`, пароль ≥ 6, `password === password2`, проверка уникальности логина.
 - **Публикации (`create.php`, `edit.php`):** `title` 5–200 символов (`textLength()`), `category` и `type` — строгий whitelist, `content` ≥ 20 символов.
-- **Заявки (`request_create.php`, `request_stage.php`):** `offer_id`/`request_id` → `int`, 404 при отсутствии; `stage` — whitelist из 4 стадий; у `message` и `comment` нет лимита длины.
+- **Заявки (`request_create.php`, `request_stage.php`):** `offer_id`/`request_id` → `int`, 404 при отсутствии; `stage` — whitelist из 4 стадий; у `message` и `comment` нет лимита длины (DEF-05).
 - **Удаление (`delete.php`):** не-POST → `405 Method Not Allowed`.
-- **Поиск (`index.php`):** `%` и `_` в `LIKE` не экранируются (wildcard-инъекция, не SQLi).
+- **Поиск (`index.php`):** `%` и `_` в `LIKE` не экранируются (wildcard-инъекция, не SQLi; DEF-05).
+- **Пагинация (`index.php`):** `page` приводится к `int`, ограничивается диапазоном `1..$totalPages`; при `page > $totalPages` подставляется последняя страница.
 
 ---
 
 ## 3. Проверка SQL-инъекций и XSS
 
-**SQLi:** все запросы идут через PDO `prepare`/`execute`, `PDO::ATTR_EMULATE_PREPARES => false`. Сортировка защищена whitelist-массивами `$sortMap` и `['ASC','DESC']`. Инъекции через `q`, `category`, `type`, `sort`, `dir`, `id`, `offer_id`, `request_id`, `stage` невозможны.
+**SQLi:** все запросы идут через PDO `prepare`/`execute`, `PDO::ATTR_EMULATE_PREPARES => false`. Сортировка защищена whitelist-массивами `$sortMap` и `['ASC','DESC']`. `LIMIT`/`OFFSET` подставляются только как целые числа, полученные из `(int)`. Инъекции через `q`, `category`, `type`, `sort`, `dir`, `page`, `id`, `offer_id`, `request_id`, `stage` невозможны.
 
-**XSS:** весь вывод экранируется через `e()` (`htmlspecialchars(..., ENT_QUOTES + ENT_SUBSTITUTE, 'UTF-8')`). В `view.php` — `nl2br(e(...))`. Stored/Reflected XSS не воспроизводятся.
+**XSS:** весь вывод экранируется через `e()` (`htmlspecialchars(..., ENT_QUOTES + ENT_SUBSTITUTE, 'UTF-8')`). В `view.php` — `nl2br(e(...))`. Ссылки пагинации формируются через `http_build_query()` и выводятся через `e()`. Stored/Reflected XSS не воспроизводятся.
 
 ---
 
@@ -82,7 +85,7 @@
 | `request_action.php` (`accept`/`reject`/`reject_accepted`) | `receiver_id !== userId` → 403 | Защищено |
 | `request_action.php` (`cancel`) | `sender_id !== userId` → 403 | Защищено |
 | `request_stage.php` | `receiver_id` + `status === 'accepted'` | Защищено |
-| `stage_update.php` | Проверка автора есть, но запрос падает из-за отсутствия `publications.stage` | Дефект схемы |
+| `stage_update.php` | Проверка автора есть, но запрос падает из-за отсутствия `publications.stage` | Дефект схемы (DEF-03) |
 
 ---
 
@@ -93,46 +96,8 @@
 - Поле: `csrfField()`.
 - Есть во всех критичных POST-формах: `register.php`, `login.php`, `create.php`, `edit.php`, `delete.php`, `request_create.php`, `request_action.php`, `request_stage.php`, `requests.php`, `view.php`.
 
----
 
-## 6. Индексы и пагинация каталога
-
-**Недостатки:**
-1. В `index.php` нет пагинации — `fetchAll()` выгружает все записи.
-2. В `db.php` нет индексов по `publications`, `requests`, `request_stages`.
-
-**Рекомендуемые индексы:**
-
-```sql
-CREATE INDEX IF NOT EXISTS idx_publications_created_at ON publications(created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_publications_cat_type ON publications(category, type);
-CREATE INDEX IF NOT EXISTS idx_publications_author ON publications(author_id);
-CREATE INDEX IF NOT EXISTS idx_requests_offer_sender ON requests(offer_id, sender_id);
-CREATE INDEX IF NOT EXISTS idx_requests_receiver ON requests(receiver_id);
-CREATE INDEX IF NOT EXISTS idx_requests_sender ON requests(sender_id);
-CREATE INDEX IF NOT EXISTS idx_request_stages_request ON request_stages(request_id);
-```
-
-**Рекомендуемая пагинация в `index.php`:**
-
-```php
-$page = max(1, (int)($_GET['page'] ?? 1));
-$perPage = 10;
-$offset = ($page - 1) * $perPage;
-
-$countSql = preg_replace('/^SELECT .*? FROM/s', 'SELECT COUNT(*) FROM', $sql);
-$countSql = preg_replace('/ ORDER BY .*$/s', '', $countSql);
-$cntStmt = $pdo->prepare($countSql);
-$cntStmt->execute($params);
-$total = (int)$cntStmt->fetchColumn();
-$totalPages = max(1, (int)ceil($total / $perPage));
-
-$sql .= ' LIMIT ' . $perPage . ' OFFSET ' . $offset;
-```
-
----
-
-## 7. Тест-кейсы (18 шт.)
+## 6. Тест-кейсы (18 шт.)
 
 | ID | Пункт | Название | Входные данные / Шаги | Ожидаемый результат | Статус |
 |---|---|---|---|---|---|
@@ -145,7 +110,7 @@ $sql .= ' LIMIT ' . $perPage . ' OFFSET ' . $offset;
 | TC-07 | Pub 4 | IDOR edit/delete | Пользователь B → `edit.php?id=1`, `delete.php` | HTTP 403 | Pass |
 | TC-08 | Pub 5 | GET delete и нет CSRF | GET `delete.php?id=1`; POST без `csrf` | 405; 419 | Pass |
 | TC-09 | Catalog 1, 3 | SQLi в поиске и sort | `q=' UNION SELECT 1--`, `sort=evil`, `dir=UP` | SQL-ошибки нет; сброс на `created_at`/`DESC` | Pass |
-| TC-10 | Catalog 6 | Пагинация и индексы | 25 публикаций, `EXPLAIN QUERY PLAN` | Постраничный вывод и индексы | **Fail (DEF-01, DEF-02)** |
+| TC-10 | Catalog 6 | Пагинация и индексы | 25 публикаций, переход по страницам, `EXPLAIN QUERY PLAN` | Постраничный вывод (10/стр.), использование индексов | **Pass (после исправления DEF-01, DEF-02)** |
 | TC-11 | Req 1, 4 | Своя публикация и дубликат | Автор → свой `offer`; повтор заявки | Запрет с flash-сообщением | Pass |
 | TC-12 | Req 4 | Подмена sender/receiver | POST `sender_id=1&receiver_id=1` | Игнорируются, берутся из сессии/БД | Pass |
 | TC-13 | Req 4 | IDOR accept/reject/cancel | Отправитель `accept`; получатель `cancel` | HTTP 403 | Pass |
@@ -157,20 +122,20 @@ $sql .= ' LIMIT ' . $perPage . ' OFFSET ' . $offset;
 
 ---
 
-## 8. Реестр дефектов и рекомендации
+## 7. Реестр дефектов и рекомендации
 
-| ID | Критичность | Описание | Файл | Рекомендация |
-|---|---|---|---|---|
-| DEF-01 | Высокая (п. 6) | Нет пагинации каталога | `index.php` | Добавить `COUNT(*)` и `LIMIT/OFFSET` |
-| DEF-02 | Средняя (п. 6) | Нет индексов для фильтров, сортировки и FK | `db.php` | Добавить `CREATE INDEX` |
-| DEF-03 | Высокая | `stage_update.php` обращается к несуществующей `publications.stage` | `stage_update.php` | Удалить устаревший файл |
-| DEF-04 | Низкая | Опечатка `'Отклонено'` вместо `'Отклонена'` | `index.php`, `view.php` | Исправить на `'Отклонена'` |
-| DEF-05 | Низкая | Нет лимита `message`/`comment`; не экранируются `%` и `_` в `LIKE` | `request_create.php`, `request_stage.php`, `index.php` | Ввести лимит 1000 символов и экранирование `%`/`_` |
+| ID | Критичность | Описание | Файл | Рекомендация | Статус |
+|---|---|---|---|---|---|
+| DEF-01 | Высокая (п. 6) | Нет пагинации каталога | `index.php` | Добавить `COUNT(*)` и `LIMIT/OFFSET` | **Исправлено** |
+| DEF-02 | Средняя (п. 6) | Нет индексов для фильтров, сортировки и FK | `db.php` | Добавить `CREATE INDEX` | **Исправлено** |
+| DEF-03 | Высокая | `stage_update.php` обращается к несуществующей `publications.stage` | `stage_update.php` | Удалить устаревший файл (логика в `request_stage.php`) | Открыт |
+| DEF-04 | Низкая | Опечатка `'Отклонено'` вместо `'Отклонена'` в `displayStage()` | `index.php`, `view.php` | Исправить на `'Отклонена'` | Открыт |
+| DEF-05 | Низкая | Нет лимита `message`/`comment`; не экранируются `%` и `_` в `LIKE` | `request_create.php`, `request_stage.php`, `index.php` | Ввести лимит 1000 символов и экранирование `%`/`_` | Открыт |
 
 ---
 
 ## Итоговое заключение
 
 - **Пункты 1–5:** реализованы корректно (PDO prepared statements, `e()`, проверка владельца `author_id`/`sender_id`/`receiver_id`, CSRF через `hash_equals`).
-- **Пункт 6:** требуется доработка — пагинация в `index.php` и индексы в `db.php`.
-- **Пункт 7:** оформлено 18 тест-кейсов (требование ≥ 15 выполнено).
+- **Пункт 6:** оформлено 18 тест-кейсов (требование ≥ 15 выполнено): 17 Pass, 1 Fail (TC-18 — устаревший `stage_update.php`, DEF-03).
+- **Открытые дефекты:** DEF-03 (удалить `stage_update.php`), DEF-04 (опечатка в `displayStage()`), DEF-05 (лимит длины и экранирование `%`/`_` в поиске).
