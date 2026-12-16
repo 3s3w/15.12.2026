@@ -9,10 +9,10 @@ $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     checkCsrf();
-    $title = trim($_POST['title'] ?? '');
-    $category = trim($_POST['category'] ?? '');
-    $type = trim($_POST['type'] ?? '');
-    $content = trim($_POST['content'] ?? '');
+    $title = strInput($_POST, 'title');
+    $category = strInput($_POST, 'category');
+    $type = strInput($_POST, 'type');
+    $content = strInput($_POST, 'content');
 
     if (textLength($title) < 5 || textLength($title) > 200) {
         $errors[] = 'Заголовок должен быть от 5 до 200 символов.';
