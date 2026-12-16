@@ -6,8 +6,8 @@ $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     checkCsrf();
-    $username = trim($_POST['username'] ?? '');
-    $password = $_POST['password'] ?? '';
+    $username = strInput($_POST, 'username');
+    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
     $stmt = $pdo->prepare('SELECT id, username, password_hash FROM users WHERE username = ?');
     $stmt->execute([$username]);
@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($user && password_verify($password, $user['password_hash'])) {
         session_regenerate_id(true);
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
         $_SESSION['user_id'] = (int)$user['id'];
         $_SESSION['username'] = $user['username'];
         header('Location: index.php');

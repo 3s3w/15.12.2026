@@ -6,9 +6,9 @@ $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     checkCsrf();
-    $username = trim($_POST['username'] ?? '');
-    $password = $_POST['password'] ?? '';
-    $password2 = $_POST['password2'] ?? '';
+    $username  = strInput($_POST, 'username');
+    $password  = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+    $password2 = is_string($_POST['password2'] ?? null) ? $_POST['password2'] : '';
 
     if (strlen($username) < 3 || strlen($username) > 50) {
         $errors[] = 'Логин должен быть от 3 до 50 символов.';

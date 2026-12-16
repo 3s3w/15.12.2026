@@ -48,6 +48,7 @@ function getPdo(): PDO
             receiver_id INTEGER NOT NULL,
             message TEXT DEFAULT '',
             status TEXT NOT NULL DEFAULT 'pending',
+            stage TEXT NOT NULL DEFAULT 'Новая',
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (offer_id) REFERENCES publications(id) ON DELETE CASCADE,
@@ -56,6 +57,27 @@ function getPdo(): PDO
             UNIQUE(offer_id, sender_id)
         )
     ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS request_stages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            request_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            stage TEXT NOT NULL,
+            comment TEXT DEFAULT '',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (request_id) REFERENCES requests(id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        )
+    ");
+
+        $pdo->exec('CREATE INDEX IF NOT EXISTS idx_publications_created_at ON publications(created_at DESC)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_publications_cat_type ON publications(category, type)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_publications_author ON publications(author_id)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_requests_offer_sender ON requests(offer_id, sender_id)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_requests_receiver ON requests(receiver_id)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_requests_sender ON requests(sender_id)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_request_stages_request ON request_stages(request_id)');
 
     return $pdo;
 }

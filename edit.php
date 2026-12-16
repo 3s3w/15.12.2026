@@ -24,10 +24,10 @@ $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     checkCsrf();
-    $title = trim($_POST['title'] ?? '');
-    $category = trim($_POST['category'] ?? '');
-    $type = trim($_POST['type'] ?? '');
-    $content = trim($_POST['content'] ?? '');
+    $title = strInput($_POST, 'title');
+    $category = strInput($_POST, 'category');
+    $type = strInput($_POST, 'type');
+    $content = strInput($_POST, 'content');
 
     if (textLength($title) < 5 || textLength($title) > 200) {
         $errors[] = 'Заголовок должен быть от 5 до 200 символов.';
@@ -40,6 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (textLength($content) < 20) {
         $errors[] = 'Текст публикации должен быть не короче 20 символов.';
+    }
+    if (textLength($content) > 20000) {
+    $errors[] = 'Текст публикации слишком длинный (макс. 20000 символов).';
     }
 
     if (!$errors) {
@@ -83,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <label>Заголовок
             <input type="text" name="title" value="<?= e($pub['title']) ?>" required maxlength="200">
         </label>
-        <label>Тип публикации (формат)
+        <label>Тип публикации
             <select name="type" required>
                 <?php foreach ($types as $t): ?>
                     <option value="<?= e($t) ?>" <?= $pub['type'] === $t ? 'selected' : '' ?>>
@@ -92,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php endforeach; ?>
             </select>
         </label>
-        <label>Категория (тематика банка)
+        <label>Категория
             <select name="category" required>
                 <?php foreach ($categories as $cat): ?>
                     <option value="<?= e($cat) ?>" <?= $pub['category'] === $cat ? 'selected' : '' ?>>

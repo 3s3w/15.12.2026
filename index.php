@@ -2,18 +2,15 @@
 require __DIR__ . '/config.php';
 require __DIR__ . '/helpers.php';
 
-$search   = trim($_GET['q'] ?? '');
-$category = trim($_GET['category'] ?? '');
-$type     = trim($_GET['type'] ?? '');
-$sort     = $_GET['sort'] ?? 'created_at';
-$dir      = strtoupper($_GET['dir'] ?? 'DESC');
+$search   = strInput($_GET, 'q');
+$category = strInput($_GET, 'category');
+$type     = strInput($_GET, 'type');
+$sort     = strInput($_GET, 'sort', 'created_at');
+$dir      = strtoupper(strInput($_GET, 'dir', 'DESC'));
 
-// Категории — тематика банка
 $categories = ['Кредиты', 'Вклады', 'Карты', 'Ипотека', 'Общее'];
-// Типы — формат публикации
 $types      = ['Новость', 'Статья', 'Объявление', 'Инструкция', 'Отчёт'];
 
-// Белый список сортировки (защита от SQL-инъекции)
 $sortMap = [
     'created_at' => 'p.created_at',
     'title'      => 'p.title',
@@ -26,37 +23,75 @@ if (!in_array($dir, ['ASC', 'DESC'], true)) {
 }
 $orderBy = $sortMap[$sort] . ' ' . $dir;
 
-$sql = 'SELECT p.*, u.username AS author_name
-        FROM publications p
-        JOIN users u ON u.id = p.author_id
-        WHERE 1=1';
+$where = ' WHERE 1=1';
 $params = [];
 
-// Поиск по title и content (LIKE + PDO prepared)
 if ($search !== '') {
-    $sql .= ' AND (p.title LIKE ? OR p.content LIKE ?)';
-    $params[] = "%$search%";
-    $params[] = "%$search%";
+    $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search) . '%';
+    $where .= " AND (p.title LIKE ? ESCAPE '\\' OR p.content LIKE ? ESCAPE '\\')";
+    $params[] = $like;
+    $params[] = $like;
 }
-
-// Фильтр по категории (тематике)
 if ($category !== '' && in_array($category, $categories, true)) {
-    $sql .= ' AND p.category = ?';
+    $where .= ' AND p.category = ?';
     $params[] = $category;
 }
-
-// Фильтр по типу (формату)
 if ($type !== '' && in_array($type, $types, true)) {
-    $sql .= ' AND p.type = ?';
+    $where .= ' AND p.type = ?';
     $params[] = $type;
 }
 
-// Сортировка (безопасная)
-$sql .= ' ORDER BY ' . $orderBy;
+// Подсчёт общего количества записей для пагинации
+$countSql = 'SELECT COUNT(*)
+             FROM publications p
+             JOIN users u ON u.id = p.author_id' . $where;
+$cntStmt = $pdo->prepare($countSql);
+$cntStmt->execute($params);
+$total = (int)$cntStmt->fetchColumn();
+
+$perPage = 10;
+$totalPages = max(1, (int)ceil($total / $perPage));
+$page = max(1, (int)($_GET['page'] ?? 1));
+if ($page > $totalPages) {
+    $page = $totalPages;
+}
+$offset = ($page - 1) * $perPage;
+
+$sql = 'SELECT p.*, u.username AS author_name
+        FROM publications p
+        JOIN users u ON u.id = p.author_id'
+        . $where
+        . ' ORDER BY ' . $orderBy
+        . ' LIMIT ' . $perPage . ' OFFSET ' . $offset;
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $publications = $stmt->fetchAll();
+
+$myRequests = [];
+if (!empty($_SESSION['user_id'])) {
+    $uid = (int)$_SESSION['user_id'];
+    $rq = $pdo->prepare(
+        'SELECT offer_id, status, stage
+         FROM requests
+         WHERE sender_id = ? OR receiver_id = ?'
+    );
+    $rq->execute([$uid, $uid]);
+    foreach ($rq->fetchAll() as $row) {
+        $myRequests[(int)$row['offer_id']] = $row;
+    }
+}
+
+function displayStage(array $req): string
+{
+    if ($req['stage'] === 'Отклонено') {
+        return 'Отклонено';
+    }
+    if ($req['status'] === 'pending') {
+        return 'Новая';
+    }
+    return (string)$req['stage'];
+}
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -122,8 +157,12 @@ $publications = $stmt->fetchAll();
 
     <div class="grid">
         <?php foreach ($publications as $pub): ?>
+            <?php $reqInfo = $myRequests[(int)$pub['id']] ?? null; ?>
             <article class="pub-card">
                 <span class="badge"><?= e($pub['type']) ?> · <?= e($pub['category']) ?></span>
+                <?php if ($reqInfo): ?>
+                    <span class="badge"><?= e(requestStageLabel($reqInfo)) ?></span>
+                <?php endif; ?>
                 <h2><a href="view.php?id=<?= (int)$pub['id'] ?>"><?= e($pub['title']) ?></a></h2>
                 <p class="meta">
                     Автор: <?= e($pub['author_name']) ?> |
@@ -133,7 +172,30 @@ $publications = $stmt->fetchAll();
                 <a class="btn" href="view.php?id=<?= (int)$pub['id'] ?>">Читать полностью</a>
             </article>
         <?php endforeach; ?>
-    </div>
+        </div>
+
+    <?php if ($totalPages > 1): ?>
+        <nav class="pagination" style="margin-top:24px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <?php
+            $queryBase = array_filter([
+                'q'        => $search,
+                'type'     => $type,
+                'category' => $category,
+                'sort'     => $sort,
+                'dir'      => $dir,
+            ], static fn($v) => $v !== '' && $v !== null);
+            ?>
+            <?php if ($page > 1): ?>
+                <a class="btn" href="?<?= e(http_build_query(array_merge($queryBase, ['page' => $page - 1]))) ?>">← Назад</a>
+            <?php endif; ?>
+
+            <span class="meta">Страница <?= $page ?> из <?= $totalPages ?> (всего: <?= $total ?>)</span>
+
+            <?php if ($page < $totalPages): ?>
+                <a class="btn" href="?<?= e(http_build_query(array_merge($queryBase, ['page' => $page + 1]))) ?>">Вперёд →</a>
+            <?php endif; ?>
+        </nav>
+    <?php endif; ?>
 </main>
 </body>
 </html>
